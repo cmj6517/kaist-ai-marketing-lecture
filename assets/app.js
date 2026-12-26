@@ -48,7 +48,8 @@
   /* ---------- audio ---------- */
   var audio = document.getElementById('narration-audio') || new Audio();
   audio.preload = 'auto';
-  var state = { view: 'home', lec: 0, slide: 0, playing: false, speed: 1.0, cueIdx: -1, dragging: false };
+  var state = { view: 'home', lec: 0, slide: 0, playing: false, speed: 1.0, cueIdx: -1, dragging: false, cc: store.cc !== false };
+  var fs = { active: false, mode: null };
 
   audio.addEventListener('play', function () { state.playing = true; syncPlayUI(); });
   audio.addEventListener('pause', function () { state.playing = false; syncPlayUI(); });
@@ -96,13 +97,22 @@
       // 마지막 슬라이드까지 재생 완료 → 강의 완강으로 처리
       for (var di = 0; di < L.slides.length; di++) markDone(state.lec, L.slides[di].id);
       refreshSideState();
+      var next = C.lectures[state.lec];
       var b = document.getElementById('done-banner');
       if (b) {
-        var next = C.lectures[state.lec];
         var nxtBtn = document.getElementById('done-next');
         if (next) { nxtBtn.style.display = ''; nxtBtn.href = '#/lec' + (state.lec + 1) + '/1'; nxtBtn.textContent = '제' + (state.lec + 1) + '강 보기 →'; }
         else { nxtBtn.style.display = 'none'; }
         b.classList.add('show');
+      }
+      var fb = document.getElementById('fs-done');
+      if (fb) {
+        var fNxt = document.getElementById('fs-done-next');
+        if (fNxt) {
+          if (next) { fNxt.style.display = ''; fNxt.href = '#/lec' + (state.lec + 1) + '/1'; fNxt.textContent = '제' + (state.lec + 1) + '강 보기 →'; }
+          else { fNxt.style.display = 'none'; }
+        }
+        fb.classList.add('show');
       }
     }
   }
@@ -129,6 +139,101 @@
     for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', parseFloat(btns[i].dataset.speed) === v);
   }
 
+  /* ---------- subtitles toggle ---------- */
+  function applyCcUI() {
+    var cap = document.getElementById('caption');
+    if (cap) cap.classList.toggle('cc-off', !state.cc);
+    var btns = document.querySelectorAll('.ctl.cc');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('on', state.cc);
+      btns[i].setAttribute('aria-pressed', state.cc ? 'true' : 'false');
+      btns[i].setAttribute('title', state.cc ? '자막 끄기' : '자막 켜기');
+    }
+  }
+  function toggleCc() {
+    state.cc = !state.cc; store.cc = state.cc; saveStore(); applyCcUI();
+  }
+
+  /* ---------- fullscreen lecture mode (native Fullscreen API + CSS fixed fallback) ---------- */
+  var FS_ICON_ON = '<svg class="ic-fs" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  var FS_ICON_OFF = '<svg class="ic-fs" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+  function fsContainer() { return document.getElementById('fs-container'); }
+  function nativeFsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+
+  function updateFsUI() {
+    var on = fs.active, el = fsContainer(), body = document.body;
+    if (el) el.classList.toggle('is-fs', on);
+    body.classList.toggle('fs-active', on);
+    body.classList.toggle('is-fs-fallback', on && fs.mode !== 'native');
+    var b = document.getElementById('btn-fs');
+    if (b) {
+      b.innerHTML = (on ? FS_ICON_OFF : FS_ICON_ON) + '<span>' + (on ? '전체 화면 종료' : '전체 화면') + '</span>';
+      b.setAttribute('aria-label', on ? '전체 화면 종료' : '전체 화면');
+      b.setAttribute('title', on ? '전체 화면 종료 (Esc)' : '전체 화면 (F)');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('is-on', on);
+    }
+    var c = document.getElementById('btn-fs-corner');
+    if (c) {
+      c.setAttribute('aria-label', on ? '전체 화면 종료' : '전체 화면');
+      c.setAttribute('title', on ? '전체 화면 종료 (Esc)' : '전체 화면 (F)');
+    }
+  }
+
+  function enterFullscreen() {
+    if (fs.active) return;
+    var el = fsContainer(); if (!el) return;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req && document.fullscreenEnabled !== false) {
+      fs.active = true; fs.mode = 'native';
+      updateFsUI();
+      var ret;
+      try { ret = req.call(el); } catch (e) { fs.mode = 'fallback'; updateFsUI(); return; }
+      if (ret && typeof ret.then === 'function') {
+        ret.then(function () {
+          // 요청이 성공으로 끝났어도 실제 전체 화면 요소가 아니면 CSS 고정 폴백으로 전환
+          if (fs.active && fs.mode === 'native' && nativeFsEl() !== fsContainer()) { fs.mode = 'fallback'; updateFsUI(); }
+        }).catch(function () {
+          if (fs.active && nativeFsEl() !== fsContainer()) { fs.mode = 'fallback'; updateFsUI(); }
+        });
+      }
+    } else {
+      fs.active = true; fs.mode = 'fallback';
+      updateFsUI();
+    }
+  }
+
+  function exitFullscreen() {
+    if (!fs.active) return;
+    var wasNative = fs.mode === 'native';
+    fs.active = false; fs.mode = null;
+    updateFsUI();
+    if (wasNative) {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          var p = document.exitFullscreen(); if (p && p.catch) p.catch(function () {});
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      } catch (e) {}
+    }
+  }
+
+  function toggleFullscreen() { if (fs.active) exitFullscreen(); else enterFullscreen(); }
+
+  function onFsChange() {
+    if (!fs.active || fs.mode !== 'native') return;
+    var el = fsContainer();
+    if (el && nativeFsEl() === el) return;            // 네이티브 전체 화면 진입 완료
+    if (!nativeFsEl()) {                              // 브라우저가 직접 종료(Esc·시스템 버튼)
+      fs.active = false; fs.mode = null;
+      updateFsUI();
+    }
+  }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+
   /* ---------- routing ---------- */
   function parseHash() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -139,6 +244,7 @@
   function route() {
     var r = parseHash();
     audio.pause();
+    if (fs.active) exitFullscreen();
     if (r.view === 'viewer') renderViewer(r.lec, r.slide);
     else renderHome();
     window.scrollTo(0, 0);
@@ -233,30 +339,39 @@
       '<div class="vgrid">' +
         '<div class="col-main">' +
           '<div class="stagecard">' +
-            '<div class="stage is-paused" id="stage" role="button" tabindex="0" aria-label="슬라이드 재생/일시정지">' +
-              '<img id="stage-img" src="' + L.slides[0].src + '" alt="">' +
-              '<span class="stage-count" id="stage-count">1 / 12</span>' +
-              '<div class="stage-play"><span aria-hidden="true">▶</span></div>' +
-              '<div class="stage-paused"><span aria-hidden="true">▶</span></div>' +
-            '</div>' +
-            '<div class="caption"><div class="cue" id="cue"></div></div>' +
-            '<div class="controls">' +
-              '<div class="progress-row">' +
-                '<span class="t" id="sl-cur">0:00</span>' +
-                '<input class="seek" id="slide-seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="슬라이드 재생 위치">' +
-                '<span class="t" id="sl-dur">0:00</span>' +
+            '<div class="viewer-stage-wrap" id="fs-container">' +
+              '<div class="stage-box">' +
+                '<div class="stage is-paused" id="stage" role="button" tabindex="0" aria-label="슬라이드 재생/일시정지">' +
+                  '<img id="stage-img" src="' + L.slides[0].src + '" alt="">' +
+                  '<span class="stage-count" id="stage-count">1 / 12</span>' +
+                  '<div class="stage-play"><span aria-hidden="true">▶</span></div>' +
+                  '<div class="stage-paused"><span aria-hidden="true">▶</span></div>' +
+                '</div>' +
+                '<button class="stage-fs-btn" id="btn-fs-corner" type="button" aria-label="전체 화면" title="전체 화면 (F)">' + FS_ICON_ON + '</button>' +
+                '<div class="caption" id="caption"><div class="cue" id="cue"></div></div>' +
+                '<div class="fs-done" id="fs-done" role="status"><span>🎉 제' + L.no + '강을 모두 들었습니다!</span><span class="fs-done-actions"><a class="btn" id="fs-done-next" href="#/lec' + Math.min(3, L.no + 1) + '/1">제' + Math.min(3, L.no + 1) + '강 보기 →</a><a class="btn ghost" href="#/home">강의 목록</a></span></div>' +
               '</div>' +
-              '<div class="ctl-row">' +
-                '<button class="ctl ic" id="btn-prev" type="button" aria-label="이전 슬라이드">◀</button>' +
-                '<button class="ctl play" id="btn-play" type="button"><span aria-hidden="true">▶</span> 재생</button>' +
-                '<button class="ctl ic" id="btn-next" type="button" aria-label="다음 슬라이드">▶</button>' +
-                '<span class="ctl-spacer"></span>' +
-                '<button class="ctl again" id="btn-again" type="button">↺ 처음부터</button>' +
-                '<div class="speed-group" role="group" aria-label="재생 속도">' +
-                  '<span class="lbl">속도</span>' +
-                  '<button class="ctl speed on" data-speed="1" type="button">1.0x</button>' +
-                  '<button class="ctl speed" data-speed="1.25" type="button">1.25x</button>' +
-                  '<button class="ctl speed" data-speed="1.5" type="button">1.5x</button>' +
+              '<div class="controls" id="controls">' +
+                '<div class="progress-row">' +
+                  '<span class="t" id="sl-cur">0:00</span>' +
+                  '<input class="seek" id="slide-seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="슬라이드 재생 위치">' +
+                  '<span class="t" id="sl-dur">0:00</span>' +
+                  '<span class="fs-count" id="fs-count" aria-label="슬라이드 번호">1 / 12</span>' +
+                '</div>' +
+                '<div class="ctl-row">' +
+                  '<button class="ctl ic" id="btn-prev" type="button" aria-label="이전 슬라이드">◀</button>' +
+                  '<button class="ctl play" id="btn-play" type="button"><span aria-hidden="true">▶</span> 재생</button>' +
+                  '<button class="ctl ic" id="btn-next" type="button" aria-label="다음 슬라이드">▶</button>' +
+                  '<span class="ctl-spacer"></span>' +
+                  '<button class="ctl again" id="btn-again" type="button">↺ 처음부터</button>' +
+                  '<button class="ctl cc on" id="btn-cc" type="button" aria-pressed="true" aria-label="자막 표시" title="자막 끄기"><span class="cc-dot" aria-hidden="true"></span>자막</button>' +
+                  '<div class="speed-group" role="group" aria-label="재생 속도">' +
+                    '<span class="lbl">속도</span>' +
+                    '<button class="ctl speed on" data-speed="1" type="button">1.0x</button>' +
+                    '<button class="ctl speed" data-speed="1.25" type="button">1.25x</button>' +
+                    '<button class="ctl speed" data-speed="1.5" type="button">1.5x</button>' +
+                  '</div>' +
+                  '<button class="ctl fs" id="btn-fs" type="button" aria-label="전체 화면" aria-pressed="false" title="전체 화면 (F)">' + FS_ICON_ON + '<span>전체 화면</span></button>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -282,6 +397,8 @@
     applySlide(slideIdx, false, false);
     setSpeed(state.speed);
     syncPlayUI();
+    applyCcUI();
+    updateFsUI();
   }
 
   function attachViewerEvents(L) {
@@ -292,6 +409,9 @@
     document.getElementById('btn-prev').addEventListener('click', function () { if (state.slide > 0) applySlide(state.slide - 1, state.playing); });
     document.getElementById('btn-next').addEventListener('click', function () { if (state.slide < L.slides.length - 1) applySlide(state.slide + 1, state.playing); });
     document.getElementById('btn-again').addEventListener('click', function () { audio.currentTime = 0; state.cueIdx = -1; if (audio.paused) playAudio(); });
+    document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
+    document.getElementById('btn-fs-corner').addEventListener('click', function (e) { e.stopPropagation(); enterFullscreen(); });
+    document.getElementById('btn-cc').addEventListener('click', toggleCc);
     var speeds = document.querySelectorAll('.ctl.speed');
     for (var i = 0; i < speeds.length; i++) {
       speeds[i].addEventListener('click', function () { setSpeed(parseFloat(this.dataset.speed)); });
@@ -318,6 +438,8 @@
     var img = document.getElementById('stage-img');
     img.src = sl.src; img.alt = '제' + L.no + '강 ' + (i + 1) + '장 — ' + sl.nav;
     document.getElementById('stage-count').textContent = (i + 1) + ' / ' + L.slides.length;
+    var fsCount = document.getElementById('fs-count');
+    if (fsCount) fsCount.textContent = (i + 1) + ' / ' + L.slides.length;
     document.getElementById('btn-prev').disabled = i === 0;
     document.getElementById('btn-next').disabled = i === L.slides.length - 1;
     // cue first
@@ -351,6 +473,7 @@
     try { history.replaceState(null, '', '#/lec' + state.lec + '/' + (i + 1)); } catch (e) {}
     // hide done banner on manual jump
     var b = document.getElementById('done-banner'); if (b && !(i === L.slides.length - 1 && prevPlaying === false && false)) b.classList.remove('show');
+    var fdone = document.getElementById('fs-done'); if (fdone) fdone.classList.remove('show');
     if (prevPlaying) { playAudio(); }
   }
 
@@ -371,9 +494,14 @@
 
   /* ---------- keyboard ---------- */
   document.addEventListener('keydown', function (e) {
+    // Esc: 전체 화면 종료 (네이티브 전체 화면은 브라우저가 먼저 처리할 수도 있음)
+    if (e.key === 'Escape' && fs.active) { e.preventDefault(); exitFullscreen(); return; }
     if (state.view !== 'viewer') return;
-    var t = e.target.tagName;
+    var t = (e.target && e.target.tagName) || '';
     if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault(); toggleFullscreen(); return;
+    }
     if (e.key === ' ' || e.code === 'Space') {
       if (t === 'BUTTON' || t === 'A') return; // let buttons handle their own space
       e.preventDefault(); togglePlay();
