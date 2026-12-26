@@ -51,9 +51,14 @@ def fmt(sec):
 
 def main():
     durs = json.loads((ROOT / "audio" / "durations.json").read_text())
+    # 통짜 연속 재생 트랙 실측 메타(src/build_full_audio.py → audio/full_tracks.json)
+    full_path = ROOT / "audio" / "full_tracks.json"
+    fulls = json.loads(full_path.read_text()) if full_path.exists() else {}
     lectures = []
     for lec in LECTURES:
         no = str(lec["no"])
+        full = fulls.get(no)
+        full_spans = {s["id"]: s for s in (full["slides"] if full else [])}
         slides, total = [], 0.0
         for s in lec["slides"]:
             d = float(durs[no][s["id"]])
@@ -66,19 +71,28 @@ def main():
                 acc += len(sent)
                 en = round(d * acc / chars, 2)
                 cues.append({"t": st, "e": min(en, d), "text": sent})
-            slides.append({
+            slide = {
                 "id": s["id"], "no": int(s["id"][1:]),
                 "nav": s["nav"], "narration": s["narration"],
                 "src": f"slides/lec{no}/{s['id']}.png",
                 "audio": f"audio/lec{no}/{s['id']}.mp3",
                 "duration": round(d, 2), "cues": cues,
-            })
-        lectures.append({
+            }
+            if full:
+                sp = full_spans[s["id"]]
+                slide["startSec"] = sp["startSec"]
+                slide["endSec"] = sp["endSec"]
+            slides.append(slide)
+        lecture = {
             "id": f"lec{no}", "no": lec["no"], "tag": lec["tag"], "title": lec["title"],
             "subtitle": lec["subtitle"],
             "durationSec": round(total, 2), "duration": fmt(total),
-            "slides": slides,
-        })
+        }
+        if full:
+            lecture["fullAudio"] = full["file"]
+            lecture["fullDurationSec"] = full["durationSec"]
+        lecture["slides"] = slides
+        lectures.append(lecture)
     data = {"presenter": "KAIST 최명재 교수", "org": "KAIST 창업원",
             "course": "AI 마케팅 자동화 시스템 — 혼자서 마케팅 팀 굴리는 AI 에이전트",
             "manual": "manual.pdf", "lectures": lectures}

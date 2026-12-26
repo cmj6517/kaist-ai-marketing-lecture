@@ -1,4 +1,6 @@
-/* KAIST 최명재 교수 · AI 마케팅 자동화 시스템 — 강의 포털 앱 */
+/* KAIST 최명재 교수 · AI 마케팅 자동화 시스템 — 강의 포털 앱
+   재생: 강의별 10분 통짜 오디오(audio/lec{N}-full.mp3) 단일 트랙 연속 재생.
+   audio.currentTime(강의 전체 타임라인) 하나로 슬라이드·자막·사이드바·시간 표시를 동기화한다. */
 (function () {
   'use strict';
   var C = window.COURSE;
@@ -45,75 +47,213 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
   function lecOf(no) { return C.lectures[no - 1]; }
 
+  /* ---------- single-track timeline helpers ---------- */
+  function fullDur(L) {
+    if (!L) return 0;
+    var d = (L.fullDurationSec != null) ? L.fullDurationSec : L.durationSec;
+    return Math.max(0, Number(d) || 0);
+  }
+  function lecDurText(L) { return fmtKo(fullDur(L)); }
+  function slideStart(sl) { return Math.max(0, Number(sl && sl.startSec) || 0); }
+  function slideAt(L, t) {
+    var sls = L.slides, idx = 0;
+    for (var k = 0; k < sls.length; k++) {
+      if (t >= slideStart(sls[k])) idx = k; else break;
+    }
+    if (t >= fullDur(L)) idx = sls.length - 1;
+    return idx;
+  }
+
   /* ---------- audio ---------- */
   var audio = document.getElementById('narration-audio') || new Audio();
   audio.preload = 'auto';
-  var state = { view: 'home', lec: 0, slide: 0, playing: false, speed: 1.0, cueIdx: -1, dragging: false, cc: store.cc !== false };
+  var state = {
+    view: 'home', lec: 0, slide: 0, slideRendered: -1, playing: false, speed: 1.0,
+    cueIdx: -1, dragging: false, cc: store.cc !== false,
+    loadedLec: 0, pendingSeek: null, lastPosSent: -1, lastPosAt: 0, msBound: false
+  };
   var fs = { active: false, mode: null };
 
-  audio.addEventListener('play', function () { state.playing = true; syncPlayUI(); });
-  audio.addEventListener('pause', function () { state.playing = false; syncPlayUI(); });
+  audio.addEventListener('play', function () { state.playing = true; syncPlayUI(); onMediaState(); });
+  audio.addEventListener('pause', function () { state.playing = false; syncPlayUI(); onMediaState(); });
   audio.addEventListener('timeupdate', onTime);
+  audio.addEventListener('seeked', onTime);
   audio.addEventListener('ended', onEnded);
-  audio.addEventListener('loadedmetadata', function () {
-    var dEl = document.getElementById('sl-dur');
-    if (dEl && isFinite(audio.duration) && audio.duration > 0) dEl.textContent = fmt(audio.duration);
-  });
+  audio.addEventListener('loadedmetadata', onLoadedMeta);
+  audio.addEventListener('durationchange', onLoadedMeta);
 
   function currentSlide() {
     if (state.view !== 'viewer') return null;
     return lecOf(state.lec).slides[state.slide];
   }
 
-  function onTime() {
-    var sl = currentSlide(); if (!sl) return;
-    var cur = audio.currentTime || 0;
+  /* 강의별 통짜 트랙 한 개만 로드한다 (강의가 바뀔 때만 src 교체). */
+  function ensureTrack(L) {
+    if (!L || !L.fullAudio) return;
+    var absolute = new URL(L.fullAudio, location.href).href;
+    if (state.loadedLec === L.no && audio.src === absolute) return;
+    state.loadedLec = L.no;
+    state.pendingSeek = null;
+    state.lastPosSent = -1;
+    audio.src = absolute;
+    audio.load();
+    audio.playbackRate = state.speed;
+  }
+
+  function onLoadedMeta() {
+    if (state.view !== 'viewer') return;
+    var L = lecOf(state.lec); if (!L) return;
+    var durEl = document.getElementById('sl-dur');
+    if (durEl) durEl.textContent = fmt(fullDur(L));
     var seek = document.getElementById('slide-seek');
-    if (seek && !state.dragging) seek.value = Math.min(cur, sl.duration);
-    var curEl = document.getElementById('sl-cur');
-    if (curEl) curEl.textContent = fmt(cur);
-    // subtitle cue
-    var cues = sl.cues, ci = 0;
-    for (var i = 0; i < cues.length; i++) { if (cur >= cues[i].t) ci = i; else break; }
-    if (ci !== state.cueIdx) { state.cueIdx = ci; setCue(cues[ci]); }
+    if (seek && audio.readyState >= 1) seek.max = fullDur(L);
+    if (audio.readyState >= 1) audio.playbackRate = state.speed;
+    if (state.pendingSeek != null && audio.readyState >= 1) {
+      var t = state.pendingSeek; state.pendingSeek = null;
+      try { audio.currentTime = t; } catch (e) {}
+      syncAt(t, { forceSlide: true, persist: true });
+    }
+  }
+
+  function onTime() {
+    if (state.view !== 'viewer') return;
+    if (state.dragging) return;
+    if (state.pendingSeek != null) return;
+    var cur = audio.currentTime || 0;
+    syncAt(cur);
   }
 
   function setCue(cue) {
     var el = document.getElementById('cue');
     if (!el || !cue) return;
+    if (el.textContent === cue.text) return;
     el.classList.add('fade');
     el.textContent = cue.text;
     requestAnimationFrame(function () { el.classList.remove('fade'); });
   }
 
+  /* 강의 전체 타임라인 t(초) 하나로 슬라이드 이미지·자막·사이드바·시간·시크바를 동기화 */
+  function syncAt(t, opts) {
+    opts = opts || {};
+    if (state.view !== 'viewer') return;
+    var L = lecOf(state.lec); if (!L) return;
+    var dur = fullDur(L);
+    t = Math.max(0, Math.min(dur, Number(t) || 0));
+    var i = slideAt(L, t);
+    var sl = L.slides[i];
+    var changed = (i !== state.slide) || (state.slideRendered !== i);
+    if (changed || opts.forceSlide) renderSlideUI(i, sl, opts);
+    if (!opts.preview) {
+      if (changed || opts.persist || opts.forceSlide) persistPosition(i);
+      markPassed(i);
+    }
+    // 자막: cue.t는 슬라이드 내부 상대 시간 → rel = 전체 시간 - 슬라이드 시작
+    var rel = Math.max(0, t - slideStart(sl));
+    var cues = sl.cues || [], ci = 0;
+    for (var k = 0; k < cues.length; k++) { if (rel >= cues[k].t) ci = k; else break; }
+    if (ci !== state.cueIdx || opts.forceSlide) { state.cueIdx = ci; setCue(cues[ci]); }
+    // 시간 표시 (강의 전체 기준) + 진행 막대
+    var curEl = document.getElementById('sl-cur'); if (curEl) curEl.textContent = fmt(t);
+    var durEl = document.getElementById('sl-dur'); if (durEl) durEl.textContent = fmt(dur);
+    var seek = document.getElementById('slide-seek');
+    if (seek) {
+      if (Number(seek.max) !== dur) seek.max = dur;
+      seek.value = t;
+      paintSeek(seek, t, dur);
+    }
+    paintTicks(i);
+    mediaPosition(t, dur, opts.preview);
+  }
+
+  function renderSlideUI(i, sl, opts) {
+    opts = opts || {};
+    var L = lecOf(state.lec);
+    var prev = state.slideRendered;
+    state.slide = i; state.slideRendered = i; state.cueIdx = -1;
+    var img = document.getElementById('stage-img');
+    if (img) {
+      if (img.getAttribute('src') !== sl.src) img.src = sl.src;
+      img.alt = '제' + L.no + '강 ' + (i + 1) + '장 — ' + sl.nav;
+    }
+    var sc = document.getElementById('stage-count'); if (sc) sc.textContent = (i + 1) + ' / ' + L.slides.length;
+    var fsc = document.getElementById('fs-count'); if (fsc) fsc.textContent = (i + 1) + ' / ' + L.slides.length;
+    var bp = document.getElementById('btn-prev'); if (bp) bp.disabled = i === 0;
+    var bn = document.getElementById('btn-next'); if (bn) bn.disabled = i === L.slides.length - 1;
+    var nn = document.getElementById('now-now'); if (nn) nn.innerHTML = '지금 · <b>' + esc(sl.nav) + '</b>';
+    var nx = L.slides[i + 1];
+    var nxt = document.getElementById('now-next');
+    if (nxt) nxt.textContent = nx ? ('다음 · ' + nx.nav) : '마지막 장입니다';
+    if (nx) { var im = new Image(); im.src = nx.src; }
+    var items = document.querySelectorAll('#side-list .sl-item');
+    for (var k = 0; k < items.length; k++) items[k].classList.toggle('active', k === i);
+    if (prev !== i) {
+      var active = document.querySelector('#side-list .sl-item.active');
+      if (active && active.scrollIntoView) try { active.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+    if (!opts.preview) hideDone();
+  }
+
+  function persistPosition(i) {
+    if (!store.last || store.last.lec !== state.lec || store.last.slide !== i) {
+      store.last = { lec: state.lec, slide: i }; saveStore();
+    }
+    var want = '#/lec' + state.lec + '/' + (i + 1);
+    if (location.hash !== want) { try { history.replaceState(null, '', want); } catch (e) {} }
+  }
+
+  /* 지나온 슬라이드 완료 ✓ */
+  function markPassed(i) {
+    var L = lecOf(state.lec);
+    var d = store.done[String(state.lec)] || {};
+    var changed = false;
+    for (var k = 0; k < i; k++) {
+      var sid = L.slides[k].id;
+      if (!d[sid]) { markDone(state.lec, sid); changed = true; }
+    }
+    if (changed) refreshSideState();
+  }
+
+  function paintSeek(seek, t, dur) {
+    var p = dur > 0 ? Math.max(0, Math.min(100, t / dur * 100)) : 0;
+    var pct = p.toFixed(2) + '%';
+    seek.style.background = 'linear-gradient(90deg, var(--seek-fill,#2f7fe0) 0%, var(--seek-fill,#2f7fe0) ' + pct +
+      ', var(--seek-track,#EBF2FB) ' + pct + ', var(--seek-track,#EBF2FB) 100%)';
+  }
+
+  function paintTicks(i) {
+    var box = document.getElementById('seek-ticks'); if (!box) return;
+    var ch = box.children;
+    for (var k = 0; k < ch.length; k++) ch[k].classList.toggle('on', i > k);
+  }
+
+  function hideDone() {
+    var b = document.getElementById('done-banner'); if (b) b.classList.remove('show');
+    var fdone = document.getElementById('fs-done'); if (fdone) fdone.classList.remove('show');
+  }
+
   function onEnded() {
-    var L = lecOf(state.lec); var sl = L.slides[state.slide];
-    markDone(state.lec, sl.id);
+    if (state.view !== 'viewer') return;
+    var L = lecOf(state.lec);
+    for (var di = 0; di < L.slides.length; di++) markDone(state.lec, L.slides[di].id);
     refreshSideState();
-    if (state.slide < L.slides.length - 1) {
-      applySlide(state.slide + 1, true);
-    } else {
-      state.playing = false; syncPlayUI();
-      // 마지막 슬라이드까지 재생 완료 → 강의 완강으로 처리
-      for (var di = 0; di < L.slides.length; di++) markDone(state.lec, L.slides[di].id);
-      refreshSideState();
-      var next = C.lectures[state.lec];
-      var b = document.getElementById('done-banner');
-      if (b) {
-        var nxtBtn = document.getElementById('done-next');
-        if (next) { nxtBtn.style.display = ''; nxtBtn.href = '#/lec' + (state.lec + 1) + '/1'; nxtBtn.textContent = '제' + (state.lec + 1) + '강 보기 →'; }
-        else { nxtBtn.style.display = 'none'; }
-        b.classList.add('show');
+    state.playing = false; syncPlayUI();
+    syncAt(fullDur(L), { persist: true });
+    var next = C.lectures[state.lec];
+    var b = document.getElementById('done-banner');
+    if (b) {
+      var nxtBtn = document.getElementById('done-next');
+      if (next) { nxtBtn.style.display = ''; nxtBtn.href = '#/lec' + (state.lec + 1) + '/1'; nxtBtn.textContent = '제' + (state.lec + 1) + '강 보기 →'; }
+      else { nxtBtn.style.display = 'none'; }
+      b.classList.add('show');
+    }
+    var fb = document.getElementById('fs-done');
+    if (fb) {
+      var fNxt = document.getElementById('fs-done-next');
+      if (fNxt) {
+        if (next) { fNxt.style.display = ''; fNxt.href = '#/lec' + (state.lec + 1) + '/1'; fNxt.textContent = '제' + (state.lec + 1) + '강 보기 →'; }
+        else { fNxt.style.display = 'none'; }
       }
-      var fb = document.getElementById('fs-done');
-      if (fb) {
-        var fNxt = document.getElementById('fs-done-next');
-        if (fNxt) {
-          if (next) { fNxt.style.display = ''; fNxt.href = '#/lec' + (state.lec + 1) + '/1'; fNxt.textContent = '제' + (state.lec + 1) + '강 보기 →'; }
-          else { fNxt.style.display = 'none'; }
-        }
-        fb.classList.add('show');
-      }
+      fb.classList.add('show');
     }
   }
 
@@ -122,8 +262,17 @@
     if (p && p.catch) p.catch(function () { state.playing = false; syncPlayUI(); });
   }
   function togglePlay() {
-    var sl = currentSlide(); if (!sl) return;
-    if (audio.paused) { playAudio(); } else { audio.pause(); }
+    var L = lecOf(state.lec); if (!L || state.view !== 'viewer') return;
+    if (audio.paused) {
+      // 끝까지 들은 뒤 다시 누르면 0:00부터
+      if (audio.ended || ((audio.currentTime || 0) >= fullDur(L) - 0.25)) {
+        hideDone(); state.cueIdx = -1;
+        if (audio.readyState >= 1) { try { audio.currentTime = 0; } catch (e) {} } else state.pendingSeek = 0;
+        state.slideRendered = -1;
+        syncAt(0, { forceSlide: true, persist: true });
+      }
+      playAudio();
+    } else { audio.pause(); }
   }
   function syncPlayUI() {
     var btn = document.getElementById('btn-play');
@@ -133,10 +282,86 @@
   }
   function setSpeed(v) {
     state.speed = v;
-    audio.playbackRate = v;
+    try { audio.playbackRate = v; } catch (e) {}
     try { audio.preservesPitch = true; } catch (e) {}
+    try { audio.mozPreservesPitch = true; } catch (e) {}
+    try { audio.webkitPreservesPitch = true; } catch (e) {}
     var btns = document.querySelectorAll('.ctl.speed');
     for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', parseFloat(btns[i].dataset.speed) === v);
+  }
+
+  /* ---------- 타임라인 이동 ---------- */
+  function seekTo(t) {
+    var L = lecOf(state.lec); if (!L) return;
+    var dur = fullDur(L);
+    t = Math.max(0, Math.min(dur, Number(t) || 0));
+    state.cueIdx = -1;
+    if (audio.readyState >= 1) { try { audio.currentTime = t; } catch (e) {} }
+    else state.pendingSeek = t;
+    state.lastPosSent = -1;
+    syncAt(t, { forceSlide: true, persist: true });
+  }
+
+  /* 사이드바·◀/▶·←/→: 슬라이드 시작 지점으로 즉시 점프 (재생 중이면 그대로 계속 재생) */
+  function goSlide(i) {
+    var L = lecOf(state.lec); if (!L || state.view !== 'viewer') return;
+    i = Math.max(0, Math.min(L.slides.length - 1, i));
+    var wasPlaying = !audio.paused && !audio.ended;
+    hideDone();
+    seekTo(slideStart(L.slides[i]));
+    if (wasPlaying) playAudio();
+  }
+
+  function restartLecture() {
+    var L = lecOf(state.lec); if (!L || state.view !== 'viewer') return;
+    hideDone(); state.cueIdx = -1;
+    if (audio.readyState >= 1) { try { audio.currentTime = 0; } catch (e) {} } else state.pendingSeek = 0;
+    state.slideRendered = -1; state.lastPosSent = -1;
+    syncAt(0, { forceSlide: true, persist: true });
+    playAudio();
+  }
+
+  /* ---------- media session (모바일 잠금 화면 · 이어폰 제어) ---------- */
+  function setupMediaSession(L) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      var art = new URL(L.slides[THUMB_IDX[L.no] || 0].src, location.href).href;
+      navigator.mediaSession.metadata = new window.MediaMetadata({
+        title: '제' + L.no + '강 · ' + L.title,
+        artist: C.presenter || 'KAIST 최명재 교수',
+        album: C.course || 'AI 마케팅 자동화 시스템',
+        artwork: [{ src: art, sizes: '1280x720', type: 'image/png' }]
+      });
+    } catch (e) {}
+    if (state.msBound) return;
+    state.msBound = true;
+    var ms = navigator.mediaSession;
+    function set(action, fn) { try { ms.setActionHandler(action, fn); } catch (e) {} }
+    set('play', function () { playAudio(); });
+    set('pause', function () { audio.pause(); });
+    set('previoustrack', function () { goSlide(state.slide - 1); });
+    set('nexttrack', function () { goSlide(state.slide + 1); });
+    set('seekto', function (d) { if (d && typeof d.seekTime === 'number') seekTo(d.seekTime); });
+    set('seekbackward', function (d) { seekTo((audio.currentTime || 0) - ((d && d.seekOffset) || 10)); });
+    set('seekforward', function (d) { seekTo((audio.currentTime || 0) + ((d && d.seekOffset) || 10)); });
+  }
+  function onMediaState() {
+    if (!('mediaSession' in navigator)) return;
+    try { navigator.mediaSession.playbackState = state.playing ? 'playing' : 'paused'; } catch (e) {}
+  }
+  function mediaPosition(t, dur, preview) {
+    if (preview || state.view !== 'viewer') return;
+    if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+    var now = Date.now();
+    if (state.lastPosSent >= 0 && Math.abs(t - state.lastPosSent) < 0.9 && (now - state.lastPosAt) < 900) return;
+    state.lastPosSent = t; state.lastPosAt = now;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: Math.max(0.1, dur),
+        playbackRate: audio.playbackRate || 1,
+        position: Math.max(0, Math.min(dur - 0.01, t))
+      });
+    } catch (e) {}
   }
 
   /* ---------- subtitles toggle ---------- */
@@ -244,6 +469,7 @@
   function route() {
     var r = parseHash();
     audio.pause();
+    state.pendingSeek = null;
     if (fs.active) exitFullscreen();
     if (r.view === 'viewer') renderViewer(r.lec, r.slide);
     else renderHome();
@@ -252,10 +478,13 @@
   window.addEventListener('hashchange', route);
 
   /* ---------- HOME ---------- */
-  function totalDur() { return C.lectures.reduce(function (a, L) { return a + L.durationSec; }, 0); }
+  function totalDur() {
+    return C.lectures.reduce(function (a, L) { return a + fullDur(L); }, 0);
+  }
 
   function renderHome() {
     state.view = 'home';
+    state.slideRendered = -1;
     document.title = 'AI 마케팅 자동화 시스템 — KAIST 최명재 교수 3강 특강';
     var last = store.last;
     var resumeHref = last ? ('#/lec' + last.lec + '/' + (last.slide + 1)) : '#/lec1/1';
@@ -266,14 +495,14 @@
       return '' +
         '<a class="lec-card" href="#/lec' + L.no + '/1" data-lec="' + L.no + '">' +
           '<div class="lec-thumb"><img src="' + L.slides[THUMB_IDX[L.no] || 0].src + '" alt="제' + L.no + '강 ' + esc(L.title) + '" loading="lazy">' +
-            '<span class="num">제' + L.no + '강</span><span class="dur">' + esc(L.duration) + ' · 12장</span></div>' +
+            '<span class="num">제' + L.no + '강</span><span class="dur">' + esc(fmtKo(fullDur(L))) + ' · 12장</span></div>' +
           '<div class="lec-body">' +
             '<h3><small>LECTURE 0' + L.no + '</small>' + esc(L.title) + '</h3>' +
             '<p class="sub">' + esc(L.subtitle) + '</p>' +
             '<div class="lec-tags">' + tags + '</div>' +
             '<div class="lec-prog"><div class="bar"><i style="width:' + pct + '%"></i></div>' +
               '<div class="lbl"><span>' + (done > 0 ? '진도 ' + done + ' / 12장' : '아직 듣지 않음') + '</span><span>' + pct + '%</span></div></div>' +
-            '<div class="lec-cta"><span aria-hidden="true">▶</span> 강의 듣기</div>' +
+            '<div class="lec-cta"><span aria-hidden="true">▶</span> 10분 통째로 한 번에 듣기</div>' +
           '</div>' +
         '</a>';
     }).join('');
@@ -281,13 +510,13 @@
     app.innerHTML = '' +
       '<section class="hero">' +
         '<div class="hero-copy">' +
-          '<div class="hero-kicker">KAIST 창업원 · 3강 × 약 10분 나레이션 특강</div>' +
+          '<div class="hero-kicker">KAIST 창업원 · 3강 × 약 10분 통짜 연속 재생</div>' +
           '<h1>혼자서 마케팅 팀 굴리는<br><em>AI 에이전트</em></h1>' +
           '<p class="hero-lead">Claude Code · Pixverse · ElevenLabs · Buffer MCP 기반 <b>1인 마케팅 전략·실행 실전 강의</b>. 시장 조사부터 기획·제작·발행·성과 분석까지, 매주 한 바퀴 도는 6단계 순환 루프를 함께 만듭니다.</p>' +
           '<div class="hero-meta">' +
             '<span class="pill">총 3강 · 36장 슬라이드</span>' +
             '<span class="pill white">총 ' + fmtKo(totalDur()) + '</span>' +
-            '<span class="pill white">나레이션 + 자막 + 슬라이드 싱크</span>' +
+            '<span class="pill">▶ 재생 한 번으로 10분 전체 연속 재생 · 자막 자동 싱크</span>' +
           '</div>' +
           '<div class="hero-actions">' +
             '<a class="btn btn-primary btn-lg" id="btn-resume" href="' + resumeHref + '"><span aria-hidden="true">▶</span> ' + esc(resumeLabel) + '</a>' +
@@ -301,7 +530,7 @@
         '</div>' +
       '</section>' +
 
-      '<div class="sec-head"><div><h2>3강 커리큘럼</h2><p>순서대로 들으면 세팅 → 실전 → 환류 루프까지 한 바퀴가 완성됩니다.</p></div><span class="hint">제1강 · 제2강 · 제3강 = 각 12장, 약 10분</span></div>' +
+      '<div class="sec-head"><div><h2>3강 커리큘럼</h2><p>순서대로 들으면 세팅 → 실전 → 환류 루프까지 한 바퀴가 완성됩니다.</p></div><span class="hint">제1강 · 제2강 · 제3강 = 각 12장, 강의당 10분 통째로 연속 재생</span></div>' +
       '<section class="cards" id="lec-cards">' + cards + '</section>' +
 
       '<div class="sec-head"><div><h2>함께 보는 자료</h2><p>강의는 10페이지 실전 작업 설명서를 바탕으로 구성했습니다.</p></div></div>' +
@@ -313,18 +542,28 @@
         '</div>' +
         '<div class="mat dark">' +
           '<div class="ico" aria-hidden="true">🎓</div>' +
-          '<div><h3>강의 재생 안내</h3><p>슬라이드마다 나레이션이 이어집니다. 배속 1.0x / 1.25x / 1.5x, 자막, 슬라이드 목록 이동을 지원합니다.</p></div>' +
+          '<div><h3>10분 전체 한 번에 연속 재생</h3><p>재생 버튼을 한 번 누르면 강의 10분 전체가 끊김 없이 이어서 재생됩니다. 12장 슬라이드와 자막은 오디오에 맞춰 자동으로 넘어가고, 배속 1.0x / 1.25x / 1.5x, 자막, 진행 막대 드래그 이동을 지원합니다.</p></div>' +
         '</div>' +
       '</section>';
   }
 
   /* ---------- VIEWER ---------- */
+  function tickHtml(L) {
+    var dur = fullDur(L) || 1;
+    return L.slides.slice(1).map(function (s) {
+      var pct = Math.max(0, Math.min(100, slideStart(s) / dur * 100));
+      return '<i style="left:' + pct.toFixed(2) + '%"></i>';
+    }).join('');
+  }
+
   function viewerShell(L) {
     var list = L.slides.map(function (s, i) {
-      return '<li><button class="sl-item" data-i="' + i + '" type="button">' +
+      return '<li><button class="sl-item" data-i="' + i + '" type="button" title="' + fmt(slideStart(s)) + ' 시작 · ' + fmt(s.duration) + ' 길이">' +
         '<span class="n">' + (i + 1) + '</span><span class="tx">' + esc(s.nav) + '</span>' +
         '<span class="dur">' + fmt(s.duration) + '</span></button></li>';
     }).join('');
+    var dur = fullDur(L);
+    var start0 = slideStart(L.slides[0]);
     return '' +
       '<div class="viewer-head">' +
         '<div class="left">' +
@@ -332,7 +571,7 @@
           '<div class="viewer-title"><div class="k">제' + L.no + '강 · LECTURE 0' + L.no + '</div><h1>' + esc(L.title) + '</h1></div>' +
         '</div>' +
         '<div class="viewer-meta">' +
-          '<span class="pill">12장</span><span class="pill white">' + esc(L.duration) + '</span>' +
+          '<span class="pill">12장</span><span class="pill white">▶ ' + esc(fmtKo(dur)) + ' · 한 번에 연속 재생</span>' +
           '<a class="pill white" href="manual.pdf" download="AI-마케팅-Claude-실전-설명서.pdf">⬇ 설명서 PDF</a>' +
         '</div>' +
       '</div>' +
@@ -353,9 +592,12 @@
               '</div>' +
               '<div class="controls" id="controls">' +
                 '<div class="progress-row">' +
-                  '<span class="t" id="sl-cur">0:00</span>' +
-                  '<input class="seek" id="slide-seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="슬라이드 재생 위치">' +
-                  '<span class="t" id="sl-dur">0:00</span>' +
+                  '<span class="t" id="sl-cur">' + fmt(start0) + '</span>' +
+                  '<div class="seek-wrap" id="seek-wrap">' +
+                    '<div class="seek-ticks" id="seek-ticks" aria-hidden="true">' + tickHtml(L) + '</div>' +
+                    '<input class="seek lec" id="slide-seek" type="range" min="0" max="' + dur + '" step="0.05" value="' + start0 + '" aria-label="강의 전체 재생 위치 (12장 경계 눈금)">' +
+                  '</div>' +
+                  '<span class="t" id="sl-dur">' + fmt(dur) + '</span>' +
                   '<span class="fs-count" id="fs-count" aria-label="슬라이드 번호">1 / 12</span>' +
                 '</div>' +
                 '<div class="ctl-row">' +
@@ -388,14 +630,24 @@
   }
 
   function renderViewer(lecNo, slideIdx) {
-    state.view = 'viewer'; state.lec = lecNo; state.slide = slideIdx; state.cueIdx = -1;
+    state.view = 'viewer'; state.lec = lecNo;
     var L = lecOf(lecNo);
+    state.slide = slideIdx; state.slideRendered = -1; state.cueIdx = -1; state.dragging = false; state.lastPosSent = -1;
     document.title = '제' + L.no + '강 ' + L.title + ' — AI 마케팅 자동화 시스템';
     app.innerHTML = viewerShell(L);
     attachViewerEvents(L);
     refreshSideState();
-    applySlide(slideIdx, false, false);
+    ensureTrack(L);
+    var t = slideStart(L.slides[slideIdx]);
+    if (state.loadedLec === L.no && audio.readyState >= 1) {
+      state.pendingSeek = null;
+      try { audio.currentTime = t; } catch (e) {}
+    } else {
+      state.pendingSeek = t;
+    }
     setSpeed(state.speed);
+    setupMediaSession(L);
+    syncAt(t, { forceSlide: true, persist: true });
     syncPlayUI();
     applyCcUI();
     updateFsUI();
@@ -406,9 +658,9 @@
     stage.addEventListener('click', togglePlay);
     stage.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePlay(); } });
     document.getElementById('btn-play').addEventListener('click', togglePlay);
-    document.getElementById('btn-prev').addEventListener('click', function () { if (state.slide > 0) applySlide(state.slide - 1, state.playing); });
-    document.getElementById('btn-next').addEventListener('click', function () { if (state.slide < L.slides.length - 1) applySlide(state.slide + 1, state.playing); });
-    document.getElementById('btn-again').addEventListener('click', function () { audio.currentTime = 0; state.cueIdx = -1; if (audio.paused) playAudio(); });
+    document.getElementById('btn-prev').addEventListener('click', function () { if (state.slide > 0) goSlide(state.slide - 1); });
+    document.getElementById('btn-next').addEventListener('click', function () { if (state.slide < L.slides.length - 1) goSlide(state.slide + 1); });
+    document.getElementById('btn-again').addEventListener('click', restartLecture);
     document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
     document.getElementById('btn-fs-corner').addEventListener('click', function (e) { e.stopPropagation(); enterFullscreen(); });
     document.getElementById('btn-cc').addEventListener('click', toggleCc);
@@ -417,64 +669,21 @@
       speeds[i].addEventListener('click', function () { setSpeed(parseFloat(this.dataset.speed)); });
     }
     var seek = document.getElementById('slide-seek');
-    seek.addEventListener('input', function () { state.dragging = true; var v = parseFloat(seek.value); document.getElementById('sl-cur').textContent = fmt(v); });
-    seek.addEventListener('change', function () { state.dragging = false; audio.currentTime = parseFloat(seek.value); });
+    seek.addEventListener('input', function () {
+      state.dragging = true;
+      syncAt(parseFloat(seek.value), { preview: true });
+    });
+    seek.addEventListener('change', function () {
+      state.dragging = false;
+      seekTo(parseFloat(seek.value));
+    });
     var listEl = document.getElementById('side-list');
     listEl.addEventListener('click', function (e) {
       var btn = e.target.closest('.sl-item'); if (!btn) return;
-      var i = parseInt(btn.dataset.i, 10);
-      if (i === state.slide) { togglePlay(); return; }
-      applySlide(i, state.playing);
+      var idx = parseInt(btn.dataset.i, 10);
+      if (idx === state.slide) { togglePlay(); return; }
+      goSlide(idx);
     });
-  }
-
-  function applySlide(i, autoplay) {
-    var L = lecOf(state.lec);
-    i = Math.max(0, Math.min(L.slides.length - 1, i));
-    var prevPlaying = autoplay === undefined ? state.playing : autoplay;
-    state.slide = i; state.cueIdx = -1;
-    var sl = L.slides[i];
-    // stage
-    var img = document.getElementById('stage-img');
-    img.src = sl.src; img.alt = '제' + L.no + '강 ' + (i + 1) + '장 — ' + sl.nav;
-    document.getElementById('stage-count').textContent = (i + 1) + ' / ' + L.slides.length;
-    var fsCount = document.getElementById('fs-count');
-    if (fsCount) fsCount.textContent = (i + 1) + ' / ' + L.slides.length;
-    document.getElementById('btn-prev').disabled = i === 0;
-    document.getElementById('btn-next').disabled = i === L.slides.length - 1;
-    // cue first
-    setCue(sl.cues[0]);
-    // seek
-    var seek = document.getElementById('slide-seek');
-    seek.max = sl.duration; seek.value = 0;
-    document.getElementById('sl-cur').textContent = '0:00';
-    document.getElementById('sl-dur').textContent = fmt(sl.duration);
-    // now / next
-    document.getElementById('now-now').innerHTML = '지금 · <b>' + esc(sl.nav) + '</b>';
-    var nxt = L.slides[i + 1];
-    document.getElementById('now-next').textContent = nxt ? ('다음 · ' + nxt.nav) : '마지막 장입니다';
-    // audio
-    audio.pause();
-    audio.src = sl.audio;
-    audio.load();
-    audio.playbackRate = state.speed;
-    state.playing = false; syncPlayUI();
-    // preload next image
-    if (nxt) { var im = new Image(); im.src = nxt.src; }
-    // side list
-    var items = document.querySelectorAll('#side-list .sl-item');
-    for (var k = 0; k < items.length; k++) items[k].classList.toggle('active', k === i);
-    refreshSideState();
-    var active = document.querySelector('#side-list .sl-item.active');
-    if (active && active.scrollIntoView) try { active.scrollIntoView({ block: 'nearest' }); } catch (e) {}
-    // store last
-    store.last = { lec: state.lec, slide: i }; saveStore();
-    // url
-    try { history.replaceState(null, '', '#/lec' + state.lec + '/' + (i + 1)); } catch (e) {}
-    // hide done banner on manual jump
-    var b = document.getElementById('done-banner'); if (b && !(i === L.slides.length - 1 && prevPlaying === false && false)) b.classList.remove('show');
-    var fdone = document.getElementById('fs-done'); if (fdone) fdone.classList.remove('show');
-    if (prevPlaying) { playAudio(); }
   }
 
   function refreshSideState() {
@@ -506,9 +715,9 @@
       if (t === 'BUTTON' || t === 'A') return; // let buttons handle their own space
       e.preventDefault(); togglePlay();
     } else if (e.key === 'ArrowRight') {
-      var L = lecOf(state.lec); if (state.slide < L.slides.length - 1) applySlide(state.slide + 1, state.playing);
+      var L = lecOf(state.lec); if (state.slide < L.slides.length - 1) goSlide(state.slide + 1);
     } else if (e.key === 'ArrowLeft') {
-      if (state.slide > 0) applySlide(state.slide - 1, state.playing);
+      if (state.slide > 0) goSlide(state.slide - 1);
     }
   });
 

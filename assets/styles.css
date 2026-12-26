@@ -142,10 +142,16 @@ img{max-width:100%;}
 .controls{padding:8px 20px 18px; display:flex; flex-direction:column; gap:10px;}
 .progress-row{display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--slate); font-weight:700; font-variant-numeric:tabular-nums;}
 .progress-row .t{flex:none; min-width:38px; text-align:center;}
-.seek{flex:1; -webkit-appearance:none; appearance:none; height:8px; border-radius:99px; background:var(--b1); outline:none; cursor:pointer; border:1px solid var(--line);}
+.seek{flex:1; -webkit-appearance:none; appearance:none; height:8px; border-radius:99px; background:var(--seek-track,#EBF2FB); outline:none; cursor:pointer; border:1px solid var(--line); --seek-fill:#2f7fe0; --seek-track:#EBF2FB;}
 .seek::-webkit-slider-thumb{-webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--b6); border:3px solid #fff; box-shadow:0 2px 8px rgba(0,76,153,.35); cursor:pointer;}
 .seek::-moz-range-thumb{width:14px; height:14px; border-radius:50%; background:var(--b6); border:3px solid #fff; box-shadow:0 2px 8px rgba(0,76,153,.35); cursor:pointer;}
-.seek.lec{height:6px; background:#e7edf7;}
+.seek.lec{height:6px;}
+/* 강의 전체 시크바 + 12장 경계 눈금 */
+.seek-wrap{position:relative; flex:1; min-width:0; display:flex; align-items:center;}
+.seek-wrap .seek{flex:none; width:100%; display:block;}
+.seek-ticks{position:absolute; left:9px; right:9px; top:50%; height:6px; transform:translateY(-50%); pointer-events:none; z-index:2;}
+.seek-ticks i{position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:rgba(0,65,145,.24); border-radius:2px; transition:background .15s;}
+.seek-ticks i.on{background:rgba(0,65,145,.58);}
 .ctl-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
 .ctl{display:inline-flex; align-items:center; justify-content:center; gap:6px; height:42px; border-radius:11px; border:1px solid var(--line); background:#fff; color:var(--b9); font-weight:800; font-size:14px; padding:0 14px; transition:.12s;}
 .ctl:hover{border-color:var(--b5); background:var(--b0);}
@@ -267,7 +273,10 @@ body.fs-active{overflow:hidden;}
 }
 .viewer-stage-wrap.is-fs .progress-row{color:#b9c9e6; gap:8px; font-size:12px;}
 .viewer-stage-wrap.is-fs .progress-row .t{min-width:34px;}
-.viewer-stage-wrap.is-fs .seek{height:5px; background:rgba(255,255,255,.2); border-color:transparent;}
+.viewer-stage-wrap.is-fs .seek{height:5px; background:var(--seek-track); border-color:transparent; --seek-fill:#7fc0ff; --seek-track:rgba(255,255,255,.2);}
+.viewer-stage-wrap.is-fs .seek-ticks{left:7px; right:7px; height:5px;}
+.viewer-stage-wrap.is-fs .seek-ticks i{background:rgba(255,255,255,.34); width:1.5px; margin-left:-0.75px;}
+.viewer-stage-wrap.is-fs .seek-ticks i.on{background:rgba(255,255,255,.82);}
 .viewer-stage-wrap.is-fs .seek::-webkit-slider-thumb{width:14px; height:14px; background:#fff; border:2px solid var(--b5); box-shadow:0 2px 8px rgba(0,0,0,.4);}
 .viewer-stage-wrap.is-fs .seek::-moz-range-thumb{width:12px; height:12px; background:#fff; border:2px solid var(--b5);}
 .viewer-stage-wrap.is-fs .fs-count{display:inline-flex;}
