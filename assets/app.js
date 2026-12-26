@@ -4,6 +4,7 @@
   var C = window.COURSE;
   var app = document.getElementById('app');
   var STORE_KEY = 'kaml_progress_v1';
+  var THUMB_IDX = { 1: 10, 2: 1, 3: 8 }; // 대표 슬라이드(0-based): 7개 에이전트 / 한 주의 리듬 / 3단계 로드맵
   var LEC_TAGS = {
     1: ['6단계 순환 루프', '대표 승인 게이트', '하루 10분 루틴', 'claude.ai · Code 탭 · 터미널', 'marketing-ai/ · CLAUDE.md', '핵심 7개 에이전트'],
     2: ['한 주의 리듬', 'P-01 트렌드 조사', 'P-02 페인포인트', 'P-03 주간 캘린더', 'P-04 스크립트', 'Pixverse · ElevenLabs', 'P-05 Buffer MCP · 댓글'],
@@ -158,7 +159,7 @@
       var tags = (LEC_TAGS[L.no] || []).map(function (t) { return '<span class="tagx">' + esc(t) + '</span>'; }).join('');
       return '' +
         '<a class="lec-card" href="#/lec' + L.no + '/1" data-lec="' + L.no + '">' +
-          '<div class="lec-thumb"><img src="' + L.slides[0].src + '" alt="제' + L.no + '강 ' + esc(L.title) + '" loading="lazy">' +
+          '<div class="lec-thumb"><img src="' + L.slides[THUMB_IDX[L.no] || 0].src + '" alt="제' + L.no + '강 ' + esc(L.title) + '" loading="lazy">' +
             '<span class="num">제' + L.no + '강</span><span class="dur">' + esc(L.duration) + ' · 12장</span></div>' +
           '<div class="lec-body">' +
             '<h3><small>LECTURE 0' + L.no + '</small>' + esc(L.title) + '</h3>' +
@@ -234,7 +235,6 @@
           '<div class="stagecard">' +
             '<div class="stage is-paused" id="stage" role="button" tabindex="0" aria-label="슬라이드 재생/일시정지">' +
               '<img id="stage-img" src="' + L.slides[0].src + '" alt="">' +
-              '<span class="stage-badge" id="stage-badge">제' + L.no + '강</span>' +
               '<span class="stage-count" id="stage-count">1 / 12</span>' +
               '<div class="stage-play"><span aria-hidden="true">▶</span></div>' +
               '<div class="stage-paused"><span aria-hidden="true">▶</span></div>' +
@@ -318,7 +318,6 @@
     var img = document.getElementById('stage-img');
     img.src = sl.src; img.alt = '제' + L.no + '강 ' + (i + 1) + '장 — ' + sl.nav;
     document.getElementById('stage-count').textContent = (i + 1) + ' / ' + L.slides.length;
-    document.getElementById('stage-badge').textContent = '제' + L.no + '강 · ' + (i + 1) + '/' + L.slides.length;
     document.getElementById('btn-prev').disabled = i === 0;
     document.getElementById('btn-next').disabled = i === L.slides.length - 1;
     // cue first
