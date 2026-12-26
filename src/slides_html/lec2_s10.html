@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../slides.css">
+<style>html,body{margin:0;padding:0;width:1280px;height:720px;overflow:hidden;}</style>
+</head><body>
+<div class="slide" id="s10">
+  
+  <div class="s-head">
+    <div class="left">
+      <div class="s-kicker">STEP 5 · 발행 · P-05 — Buffer MCP</div>
+      <h1 class="s-title">P-05 Buffer MCP — 초안 저장 → 대표 승인 → 예약 발행</h1>
+      <p class="s-lead">Buffer MCP로 연결하면 Claude Code가 <b>Draft 저장 · 예약 · 분석 조회</b>를 직접 합니다. 게시 버튼은 사람이 누릅니다.</p>
+    </div>
+    <div class="s-right">
+      <img src="../../assets/kaist-logo.png" alt="KAIST">
+      <div class="s-chip-lecture">제2강 <span>시장조사·기획·제작·발행 실전</span></div>
+    </div>
+  </div>
+  <div class="s-body">
+    
+<div class="flowline">
+  <div class="fl"><div class="ic">1</div><div class="t">스크립트 · 장면</div><div class="s">P-04 → drafts/</div></div>
+  <div class="arr">→</div>
+  <div class="fl blue"><div class="ic">2</div><div class="t">Pixverse</div><div class="s">이미지 · 영상 생성</div></div>
+  <div class="arr">→</div>
+  <div class="fl blue"><div class="ic">3</div><div class="t">ElevenLabs</div><div class="s">보이스오버 · 나레이션</div></div>
+  <div class="arr">→</div>
+  <div class="fl gate"><div class="ic">4</div><div class="t">대표 승인 게이트</div><div class="s">확인 전 발행 금지</div></div>
+  <div class="arr">→</div>
+  <div class="fl"><div class="ic">5</div><div class="t">Buffer Draft</div><div class="s">초안 저장 → 예약</div></div>
+  <div class="arr">→</div>
+  <div class="fl green"><div class="ic">6</div><div class="t">발행 · 댓글</div><div class="s">대표가 게시 · 댓글 초안</div></div>
+</div>
+<div class="row mt16" style="gap:16px;">
+  <div class="col" style="flex:1.06;">
+    <div class="card" style="padding:12px 16px;">
+      <h3 style="font-size:17px;">발행 연결 — Buffer MCP로 ‘초안(Draft)’ 저장</h3>
+      <p style="font-size:14px;">Buffer는 인스타그램 · 틱톡 · X · 링크드인 · 스레드 등을 한곳에서 예약 발행하는 도구. MCP를 연결하면 Claude Code가 <b>Draft 저장 · 예약 · 분석 조회</b>를 직접 합니다.</p>
+      <div class="code dark" style="margin-top:8px; font-size:12.5px; padding:8px 12px; line-height:1.5;"><span class="c">claude mcp add --transport http buffer https://mcp.buffer.com/mcp</span>
+<span class="dim"># 디렉터리에 없는 도구는 Zapier MCP로 연결</span>
+<span class="c">claude mcp add --transport http zapier https://mcp.zapier.com/api/v1/connect</span></div>
+    </div>
+  </div>
+  <div class="col" style="flex:0.94;">
+    <div class="callout gate" style="flex-direction:column; gap:6px; padding:12px 16px;">
+      <div style="display:flex; gap:8px; align-items:center;"><span class="ct" style="background:#D81E3F;">규칙</span><b style="font-size:16px; color:#a30f2c;">Buffer에는 반드시 Draft(초안)로만</b></div>
+      <div style="font-size:14px; line-height:1.55; color:#5c0a1b;">· 저장은 <b>saveToDraft(초안)</b> 또는 <b>대기(Queue)</b>로만<br>· “발행해 줘”라고 말하지 않으면 게시되지 않습니다<br>· 대표가 Buffer에서 확인 후 <b>Schedule / Share</b>를 직접 누릅니다</div>
+    </div>
+  </div>
+</div>
+  </div>
+  <div class="s-foot">
+    <span><b>KAIST 창업원</b> · AI 마케팅 자동화 시스템 — 혼자서 마케팅 팀 굴리는 AI 에이전트</span>
+    <span style="display:flex;align-items:center"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i></span>KAIST 최명재 교수 · 제2강 10 / 12</span>
+  </div>
+</div></body></html>

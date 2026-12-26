@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../slides.css">
+<style>html,body{margin:0;padding:0;width:1280px;height:720px;overflow:hidden;}</style>
+</head><body>
+<div class="slide" id="s08">
+  
+  <div class="s-head">
+    <div class="left">
+      <div class="s-kicker">CONNECTORS · 외부 도구 연결</div>
+      <h1 class="s-title">외부 도구 연결 — 커넥터 9종 매트릭스와 공통 순서</h1>
+      <p class="s-lead">무엇을 · 어디로 붙이는지 · 난이도. 연결 순서는 모든 도구에 똑같이 적용됩니다.</p>
+    </div>
+    <div class="s-right">
+      <img src="../../assets/kaist-logo.png" alt="KAIST">
+      <div class="s-chip-lecture">제3강 <span>성과 분석·아침 브리핑·3단계 도입</span></div>
+    </div>
+  </div>
+  <div class="s-body">
+    
+<table class="t" style="font-size:13px;">
+  <tr><th style="width:150px;">도구</th><th style="width:190px;">무엇에 쓰나</th><th>연결 경로 · 주소</th><th class="c" style="width:56px;">난이도</th><th style="width:170px;">주의</th></tr>
+  <tr><td><b>Google Calendar</b></td><td>일정 · 발행 시간 확인</td><td style="font-family:var(--mono); font-size:12px;">claude.ai → Customize → Connectors → Google Calendar</td><td class="c star">★</td><td>일정 수정 권한 주의</td></tr><tr><td><b>Gmail</b></td><td>뉴스레터 초안 · 문의 메일 확인</td><td style="font-family:var(--mono); font-size:12px;">Connectors → Gmail</td><td class="c star">★</td><td>발송은 승인 후</td></tr><tr><td><b>Google Drive / Sheets</b></td><td>성과 CSV · 콘텐츠 캘린더</td><td style="font-family:var(--mono); font-size:12px;">Connectors → Google Drive (Docs·Sheets는 별도)</td><td class="c star">★</td><td>내 파일만 수정 가능</td></tr><tr><td><b>Notion <span style='color:#7c8ba3;font-weight:600;'>(선택)</span></b></td><td>콘텐츠 보드 · 아이디어</td><td style="font-family:var(--mono); font-size:12px;">Connectors → Notion</td><td class="c star">★★</td><td>—</td></tr><tr><td><b>Buffer</b></td><td>SNS 예약 발행 · 분석</td><td style="font-family:var(--mono); font-size:12px;">MCP https://mcp.buffer.com/mcp</td><td class="c star">★★</td><td><b>반드시 Draft로 저장</b></td></tr><tr><td><b>ElevenLabs</b></td><td>보이스오버 생성</td><td style="font-family:var(--mono); font-size:12px;">MCP https://api.elevenlabs.io/v1/mcp</td><td class="c star">★★</td><td>크레딧 소모</td></tr><tr><td><b>Pixverse</b></td><td>이미지 · 영상 생성</td><td style="font-family:var(--mono); font-size:12px;">웹 app.pixverse.ai 또는 개발자 API</td><td class="c star">★★</td><td>크레딧 소모</td></tr><tr><td><b>Zapier MCP</b></td><td>디렉터리에 없는 도구 연결</td><td style="font-family:var(--mono); font-size:12px;">MCP https://mcp.zapier.com/api/v1/connect</td><td class="c star">★★</td><td>연결한 액션만 허용</td></tr><tr><td><b>CRM <span style='color:#7c8ba3;font-weight:600;'>(HubSpot 등)</span></b></td><td>문의 · 고객 기록 → 매출 추적</td><td style="font-family:var(--mono); font-size:12px;">CRM 커넥터 또는 CSV 내보내기 → data/</td><td class="c star">★★★</td><td>개인정보 최소화</td></tr>
+</table>
+<div class="tiny mt6">난이도: ★ 클릭 몇 번(OAuth 로그인) · ★★ MCP 주소를 한 번 붙여넣기 · ★★★ 계정 권한 · 데이터 정리 필요</div>
+<div class="flowline mt12">
+  <div class="fl" style="padding:8px 6px;"><div class="t" style="font-size:14.5px;"><span class="ic" style="width:22px;height:22px;font-size:12px;margin-bottom:2px;">1</span> Connectors 열기</div><div class="s">claude.ai → Customize → Connectors</div></div>
+  <div class="arr">→</div>
+  <div class="fl" style="padding:8px 6px;"><div class="t" style="font-size:14.5px;"><span class="ic" style="width:22px;height:22px;font-size:12px;margin-bottom:2px;">2</span> 찾기 / 추가</div><div class="s">없으면 Add → Add custom connector에 주소 입력</div></div>
+  <div class="arr">→</div>
+  <div class="fl" style="padding:8px 6px;"><div class="t" style="font-size:14.5px;"><span class="ic" style="width:22px;height:22px;font-size:12px;margin-bottom:2px;">3</span> 로그인 · 권한 승인</div><div class="s">OAuth 로그인 → 요청 권한 확인 → 허용</div></div>
+  <div class="arr">→</div>
+  <div class="fl gate" style="padding:8px 6px;"><div class="t" style="font-size:14.5px;"><span class="ic" style="width:22px;height:22px;font-size:12px;margin-bottom:2px;">4</span> 대화에서 켜기</div><div class="s">입력창 ＋ → Connectors → 토글 ON</div></div>
+</div>
+  </div>
+  <div class="s-foot">
+    <span><b>KAIST 창업원</b> · AI 마케팅 자동화 시스템 — 혼자서 마케팅 팀 굴리는 AI 에이전트</span>
+    <span style="display:flex;align-items:center"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i></span>KAIST 최명재 교수 · 제3강 08 / 12</span>
+  </div>
+</div></body></html>

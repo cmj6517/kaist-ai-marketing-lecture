@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../slides.css">
+<style>html,body{margin:0;padding:0;width:1280px;height:720px;overflow:hidden;}</style>
+</head><body>
+<div class="slide" id="s04">
+  
+  <div class="s-head">
+    <div class="left">
+      <div class="s-kicker">ANALYZE · P-06 주간 성과 분석</div>
+      <h1 class="s-title">P-06 주간 성과 분석 — 콘텐츠별 퍼널과 이긴 패턴</h1>
+      <p class="s-lead">data/의 CSV를 읽어 <b>조회 → 저장·클릭 → 프로필 방문 → 문의 → 매출</b> 퍼널을 표로 만들고, 이긴 패턴과 실패 패턴을 뽑습니다.</p>
+    </div>
+    <div class="s-right">
+      <img src="../../assets/kaist-logo.png" alt="KAIST">
+      <div class="s-chip-lecture">제3강 <span>성과 분석·아침 브리핑·3단계 도입</span></div>
+    </div>
+  </div>
+  <div class="s-body">
+    
+<div class="row" style="gap:16px;">
+  <div class="col" style="flex:1.1;">
+    <div class="prompt">
+      <div class="prompt-head"><span class="pid">P-06</span> 주간 성과 분석 &amp; 다음 주 환류 — <span style="font-family:var(--mono);">/analyze-week</span></div>
+      <div class="prompt-body" style="font-size:14px;">애널리스트 역할로 이번 주(<span class="ph">YYYY-Www</span>) 성과를 분석해 줘.
+1) data/ 폴더의 CSV(Buffer 분석, SNS 인사이트, 문의·매출 기록)를 모두 읽어 콘텐츠별 퍼널을 표로 만들어 줘: <b>조회 → 저장/클릭 → 프로필 방문 → 문의 → 매출</b>.
+2) 문의·매출이 가장 많았던 콘텐츠 2개와, 조회만 높고 전환이 없던 콘텐츠 2개를 뽑아 공통 패턴(후킹 · 주제 · 형식 · 발행시간)을 3줄로 정리해.
+3) 그 패턴을 <span class="ph">calendar/next-week.md</span> 에 반영할 다음 주 아이디어 3개로 제안하고, <span class="ph">reports/YYYY-Www-report.md</span> 에 “<b>이번 주 결론 → 근거 → 다음 주 실험 1개</b>” 형식으로 저장해.</div>
+    </div>
+  </div>
+  <div class="col" style="flex:0.9;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;"><b style="font-size:15px; color:#0a1c4a;">리포트 예시</b><span class="tiny">가상 수치</span></div>
+    <table class="t" style="font-size:13px;">
+      <tr><th>콘텐츠</th><th class="c">조회</th><th class="c">저장</th><th class="c">방문</th><th class="c">문의</th></tr>
+      <tr><td><b>A.</b> [주제1] 숏폼</td><td class="c">12,400</td><td class="c">310</td><td class="c">480</td><td class="c"><b style="color:#D81E3F;">19</b></td></tr>
+      <tr><td><b>B.</b> [주제2] 인스타</td><td class="c">3,200</td><td class="c">85</td><td class="c">140</td><td class="c">6</td></tr>
+      <tr><td><b>C.</b> 이메일 뉴스레터</td><td class="c">—</td><td class="c">210 클릭</td><td class="c">—</td><td class="c">11</td></tr>
+    </table>
+    <div class="mt12">
+      <div class="bar-row"><div class="lb">A 숏폼</div><div class="bg"><div class="fill" style="width:100%;"></div></div><div class="val">문의 19</div></div>
+      <div class="bar-row"><div class="lb">C 이메일</div><div class="bg"><div class="fill" style="width:58%;"></div></div><div class="val">문의 11</div></div>
+      <div class="bar-row"><div class="lb">B 인스타</div><div class="bg"><div class="fill g" style="width:32%;"></div></div><div class="val">문의 6</div></div>
+    </div>
+    <div class="tiny mt8">이긴 패턴 예시 : <b>0–3초 질문형 후킹 · 숫자 3개 제시 · 화요일 저녁 발행</b></div>
+  </div>
+</div>
+  </div>
+  <div class="s-foot">
+    <span><b>KAIST 창업원</b> · AI 마케팅 자동화 시스템 — 혼자서 마케팅 팀 굴리는 AI 에이전트</span>
+    <span style="display:flex;align-items:center"><span class="dots"><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>KAIST 최명재 교수 · 제3강 04 / 12</span>
+  </div>
+</div></body></html>

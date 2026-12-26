@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../slides.css">
+<style>html,body{margin:0;padding:0;width:1280px;height:720px;overflow:hidden;}</style>
+</head><body>
+<div class="slide" id="s11">
+  
+  <div class="s-head">
+    <div class="left">
+      <div class="s-kicker">CHECKLIST · FAQ</div>
+      <h1 class="s-title">시작 전 체크리스트 & 트러블슈팅 FAQ — 인쇄해서 책상에 붙이세요</h1>
+      <p class="s-lead">인쇄해서 책상에 붙이세요 — 시작 전 한 번만 · 매주 월요일 · 매일 아침 · 발행 전 4초 점검 · 보안·비용.</p>
+    </div>
+    <div class="s-right">
+      <img src="../../assets/kaist-logo.png" alt="KAIST">
+      <div class="s-chip-lecture">제3강 <span>성과 분석·아침 브리핑·3단계 도입</span></div>
+    </div>
+  </div>
+  <div class="s-body">
+    
+<div class="row" style="gap:18px;">
+  <div class="col" style="flex:0.96;">
+    <div class="ckg">
+      <span class="gh">시작 전 — 한 번만</span>
+      <div class="check"><span class="box"></span><div>Claude 유료 플랜(Pro 이상) 확인 — <b>Claude Code는 Pro부터</b></div></div>
+      <div class="check"><span class="box"></span><div><b>marketing-ai</b> 폴더에서 <b>claude</b> 실행 (또는 Code 탭 → Open a folder)</div></div>
+      <div class="check"><span class="box"></span><div><b>CLAUDE.md</b>에 타깃 · 말투 · 금칙어 · <b>승인 규칙</b> 4가지 입력</div></div>
+      <div class="check"><span class="box"></span><div>에이전트 3개: market-researcher · content-planner · analyst</div></div>
+      <div class="check"><span class="box"></span><div>커넥터 연결 후 입력창 <b>＋ → Connectors</b> 토글 켜기</div></div>
+    </div>
+    <div class="ckg green">
+      <span class="gh">매주 월요일 — 30분</span>
+      <div class="check"><span class="box"></span><div><b>/research</b> — 출처 링크 · 날짜를 직접 눌러서 확인</div></div>
+      <div class="check"><span class="box"></span><div><b>/weekly-plan</b> — 캘린더 검토 → 승인 또는 수정 지시</div></div>
+    </div>
+    <div class="ckg amber">
+      <span class="gh">매일 아침 — 10분</span>
+      <div class="check"><span class="box"></span><div><b>/morning-brief</b> 확인 → <b>승인 대기 목록</b>만 처리</div></div>
+    </div>
+    <div class="ckg red">
+      <span class="gh">발행 전 — 4초 점검</span>
+      <div class="check"><span class="box"></span><div>사실·수치·날짜 ☐ &nbsp; 금칙어 ☐ &nbsp; 브랜드 톤 ☐ &nbsp; 링크·가격·CTA ☐</div></div>
+      <div class="check"><span class="box"></span><div>Buffer에 <b>Draft(초안)</b> 상태인지 확인 — <b>Schedule / Share는 내가 누른다</b></div></div>
+    </div>
+    <div class="ckg slate">
+      <span class="gh">보안 · 비용</span>
+      <div class="check"><span class="box"></span><div>API 키는 환경변수 · <b>.env</b>에만 — 채팅 · git에 올리지 않기</div></div>
+    </div>
+  </div>
+  <div class="col" style="flex:1.04;">
+    <div style="font-size:17px; font-weight:900; color:#0a1c4a; margin-bottom:8px;">트러블슈팅 FAQ</div>
+    <div class="faq-q">무료(Free) 플랜으로도 되나요?</div>
+    <p class="faq-a">Claude Code는 무료 플랜에 없습니다. <b>Pro(월 $20 · 연 결제 시 월 $17)</b> 이상에서 Claude Code · Projects · 커넥터를 씁니다. Free로는 <b>claude.ai 프로젝트 + 채팅</b>으로 1~2단계만 가능하고, 사용자 지정 커넥터는 1개까지입니다.</p>
+    <div class="faq-q">커넥터가 안 보여요 / Plugins로 보여요.</div>
+    <p class="faq-a">앱 버전에 따라 사이드바가 <b>Customize</b> 또는 <b>Plugins</b>로 보입니다. 주소 <b>claude.ai/customize/connectors</b> 로 바로 열 수도 있습니다. 대화에서 도구가 안 켜지면 입력창 <b>＋ → Connectors</b> 토글을 확인하세요.</p>
+    <div class="faq-q">실수로 자동 발행될까 걱정됩니다.</div>
+    <p class="faq-a">세 겹으로 막습니다. ① <b>CLAUDE.md</b>에 “발행·메일·댓글 게시·결제는 대표 승인 전 금지” ② <b>Buffer에는 Draft로만</b> 저장 ③ Claude가 외부 도구를 쓸 때 뜨는 <b>Allow once / Always allow</b> 창을 직접 확인.</p>
+    <div class="faq-q">36개 에이전트를 다 만들어야 하나요?</div>
+    <p class="faq-a">아니요. <b>1일차 3개 → 2주차 7개 → 익숙해진 뒤 36개</b> 순서가 안전합니다. 36개는 같은 역할을 채널·업무 단위로 잘게 나눈 것이라, 규칙 파일과 승인 흐름이 자리 잡은 뒤에 늘려도 늦지 않습니다.</p>
+    <div class="faq-q">얼마나 드나요?</div>
+    <p class="faq-a"><b>Claude</b> Pro $20/월 · <b>Pixverse</b> Standard $10/월~ (무료: 매일 30 크레딧) · <b>ElevenLabs</b> Starter $6/월~ (무료: 월 1만 크레딧, 상업 이용 불가). 2026.12 공식 페이지 기준 · 세금 별도 · 결제 전 확인하세요.</p>
+  </div>
+</div>
+  </div>
+  <div class="s-foot">
+    <span><b>KAIST 창업원</b> · AI 마케팅 자동화 시스템 — 혼자서 마케팅 팀 굴리는 AI 에이전트</span>
+    <span style="display:flex;align-items:center"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i></span>KAIST 최명재 교수 · 제3강 11 / 12</span>
+  </div>
+</div></body></html>
